@@ -1,0 +1,1220 @@
+{
+  "uid": "moonlight-stream-quality",
+  "title": "Moonlight stream quality",
+  "description": "When Moonlight streamed well, when it didn't, and why: per-second stream stats from the patched Moonlight, plus the client's ping and Wi-Fi link. Recorded by Grafana Alloy on the client.",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": true,
+  "tags": [
+    "moonlight",
+    "wifi"
+  ],
+  "timezone": "browser",
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "prometheus",
+        "label": "Prometheus",
+        "type": "datasource",
+        "query": "prometheus",
+        "refresh": 1
+      },
+      {
+        "name": "loki",
+        "label": "Loki",
+        "type": "datasource",
+        "query": "loki",
+        "refresh": 1
+      },
+      {
+        "name": "client",
+        "label": "Client",
+        "type": "query",
+        "refresh": 2,
+        "sort": 1,
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${prometheus}"
+        },
+        "definition": "label_values(probe_success, host)",
+        "query": {
+          "query": "label_values(probe_success, host)",
+          "refId": "client"
+        }
+      }
+    ]
+  },
+  "annotations": {
+    "list": [
+      {
+        "name": "Session start",
+        "enable": true,
+        "iconColor": "green",
+        "datasource": {
+          "type": "loki",
+          "uid": "${loki}"
+        },
+        "expr": "{job=\"moonlight\", host=\"$client\", kind=\"session\"} |= \"Video bitrate: \"",
+        "target": {
+          "refId": "Session start",
+          "expr": "{job=\"moonlight\", host=\"$client\", kind=\"session\"} |= \"Video bitrate: \""
+        },
+        "filter": {
+          "exclude": false,
+          "ids": [
+            10
+          ]
+        },
+        "textFormat": "Session start"
+      },
+      {
+        "name": "Session end",
+        "enable": true,
+        "iconColor": "red",
+        "datasource": {
+          "type": "loki",
+          "uid": "${loki}"
+        },
+        "expr": "{job=\"moonlight\", host=\"$client\", kind=\"session\"} |= \"Global video stats\"",
+        "target": {
+          "refId": "Session end",
+          "expr": "{job=\"moonlight\", host=\"$client\", kind=\"session\"} |= \"Global video stats\""
+        },
+        "filter": {
+          "exclude": false,
+          "ids": [
+            10
+          ]
+        },
+        "textFormat": "Session end"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "Stream (patched Moonlight, one sample per second)",
+      "collapsed": false,
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Frames dropped by network",
+      "description": "Frames that never arrived complete, in the selected time range. 0 is good.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${loki}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "expr": "sum(sum_over_time({job=\"moonlight\", host=\"$client\", kind=\"stats\"} | logfmt network_dropped | unwrap network_dropped [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "-",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 2,
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Frames dropped by jitter",
+      "description": "Frames that arrived too late to show (Moonlight's pacer dropped them), in the selected time range.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${loki}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "expr": "sum(sum_over_time({job=\"moonlight\", host=\"$client\", kind=\"stats\"} | logfmt pacer_dropped | unwrap pacer_dropped [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "-",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 3,
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Frames lost to freezes",
+      "description": "Frames thrown away while the picture was frozen waiting for a keyframe, in the selected time range.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${loki}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "expr": "sum(count_over_time({job=\"moonlight\", host=\"$client\", kind=\"event\"} |= \"Waiting for IDR frame\" [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "-",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 4,
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Average frame rate shown",
+      "description": "Frames rendered per second over the selected time range, while streaming.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${loki}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "expr": "sum(sum_over_time({job=\"moonlight\", host=\"$client\", kind=\"stats\"} | logfmt rendered | unwrap rendered [$__range])) / sum(sum_over_time({job=\"moonlight\", host=\"$client\", kind=\"stats\"} | logfmt window_us | unwrap window_us [$__range])) * 1000000",
+          "queryType": "instant",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "-",
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 5,
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Frame rate",
+      "description": "Rendered: frames you saw per second. Received: complete frames that arrived. A dip in rendered with no dip in received is the client; a dip in both is the network or host. Green and red markers: a session started and ended.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${loki}"
+      },
+      "interval": "2s",
+      "targets": [
+        {
+          "refId": "rendered",
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "expr": "1 * sum(sum_over_time({job=\"moonlight\", host=\"$client\", kind=\"stats\"} | logfmt rendered | unwrap rendered [$__interval])) / sum(sum_over_time({job=\"moonlight\", host=\"$client\", kind=\"stats\"} | logfmt window_us | unwrap window_us [$__interval])) * 1000000",
+          "legendFormat": "rendered",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "received",
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "expr": "1 * sum(sum_over_time({job=\"moonlight\", host=\"$client\", kind=\"stats\"} | logfmt received | unwrap received [$__interval])) / sum(sum_over_time({job=\"moonlight\", host=\"$client\", kind=\"stats\"} | logfmt window_us | unwrap window_us [$__interval])) * 1000000",
+          "legendFormat": "received",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 3000
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "min"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 10,
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Frames dropped",
+      "description": "Per interval. Network: frames that never arrived complete. Jitter: arrived too late to show. Freeze: frames thrown away while waiting for a keyframe. Any bar is a moment you could see.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${loki}"
+      },
+      "interval": "2s",
+      "targets": [
+        {
+          "refId": "network",
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "expr": "sum(sum_over_time({job=\"moonlight\", host=\"$client\", kind=\"stats\"} | logfmt network_dropped | unwrap network_dropped [$__interval]))",
+          "legendFormat": "network",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "jitter",
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "expr": "sum(sum_over_time({job=\"moonlight\", host=\"$client\", kind=\"stats\"} | logfmt pacer_dropped | unwrap pacer_dropped [$__interval]))",
+          "legendFormat": "jitter",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "freeze",
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "expr": "sum(count_over_time({job=\"moonlight\", host=\"$client\", kind=\"event\"} |= \"Waiting for IDR frame\" [$__interval]))",
+          "legendFormat": "freeze",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "spanNulls": 3000,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "network"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "jitter"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "freeze"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 11,
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Where the time goes",
+      "description": "Per-frame delay by stage, averaged per interval. Network: Moonlight's round-trip estimate. Host: Sunshine capturing and encoding on the streaming host (max = slowest frame). Decode, queue, render: the client. The stage that rises when it lags is the cause.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${loki}"
+      },
+      "interval": "2s",
+      "targets": [
+        {
+          "refId": "rtt",
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "expr": "avg(avg_over_time({job=\"moonlight\", host=\"$client\", kind=\"stats\"} | logfmt rtt_ms | rtt_ms > 0 | unwrap rtt_ms [$__interval]))",
+          "legendFormat": "network round trip",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "host",
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "expr": "avg(avg_over_time({job=\"moonlight\", host=\"$client\", kind=\"stats\"} | logfmt host_lat_avg_ms | host_lat_avg_ms > 0 | unwrap host_lat_avg_ms [$__interval]))",
+          "legendFormat": "host (avg)",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "hostmax",
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "expr": "max(max_over_time({job=\"moonlight\", host=\"$client\", kind=\"stats\"} | logfmt host_lat_max_ms | unwrap host_lat_max_ms [$__interval]))",
+          "legendFormat": "host (max)",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "decode",
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "expr": "avg(avg_over_time({job=\"moonlight\", host=\"$client\", kind=\"stats\"} | logfmt decode_avg_ms | decode_avg_ms > 0 | unwrap decode_avg_ms [$__interval]))",
+          "legendFormat": "decode",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "queue",
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "expr": "avg(avg_over_time({job=\"moonlight\", host=\"$client\", kind=\"stats\"} | logfmt queue_avg_ms | queue_avg_ms > 0 | unwrap queue_avg_ms [$__interval]))",
+          "legendFormat": "queue",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "render",
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "expr": "avg(avg_over_time({job=\"moonlight\", host=\"$client\", kind=\"stats\"} | logfmt render_avg_ms | render_avg_ms > 0 | unwrap render_avg_ms [$__interval]))",
+          "legendFormat": "render",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 3000
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "host (max)"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 12,
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Stream bitrate received",
+      "description": "Video data that arrived per second, not counting error-correction overhead. It follows the picture: a still screen sends little. A drop to near 0 during play is a stall.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${loki}"
+      },
+      "interval": "2s",
+      "targets": [
+        {
+          "refId": "rx",
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "expr": "8 * sum(sum_over_time({job=\"moonlight\", host=\"$client\", kind=\"stats\"} | logfmt rx_bytes | unwrap rx_bytes [$__interval])) / sum(sum_over_time({job=\"moonlight\", host=\"$client\", kind=\"stats\"} | logfmt window_us | unwrap window_us [$__interval])) * 1000000",
+          "legendFormat": "received",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 3000
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "min",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 13,
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "row",
+      "title": "Network (Alloy on the client, one probe per second)",
+      "collapsed": false,
+      "id": 20,
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Ping (worst reply per interval)",
+      "description": "Round trip from the client. Gateway spikes as well as streaming host spikes: the Wi-Fi hop. Only the streaming host: the host or wired path. Dashed lines at 50 and 100 ms. A probe with no reply shows as loss in the next panel and as 0 here.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "interval": "2s",
+      "targets": [
+        {
+          "refId": "rtt",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "max by (target) (max_over_time(probe_icmp_duration_seconds{host=\"$client\", phase=\"rtt\"}[$__interval]))",
+          "legendFormat": "{{target}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 3000,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.05
+              },
+              {
+                "color": "red",
+                "value": 0.1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 21,
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 16,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Ping loss",
+      "description": "Share of probes with no reply within 0.9 s. Away from the home network, buffered pushes can show this as 100%.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "interval": "2s",
+      "targets": [
+        {
+          "refId": "loss",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "100 * (1 - avg by (target) (avg_over_time(probe_success{host=\"$client\"}[$__interval])))",
+          "legendFormat": "{{target}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 3000
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 22,
+      "gridPos": {
+        "x": 16,
+        "y": 24,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Wi-Fi signal",
+      "description": "Received signal from the AP. Above -67 is good for streaming; below -75 expect retries.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "interval": "2s",
+      "targets": [
+        {
+          "refId": "signal",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "min(min_over_time(node_wifi_station_signal_dbm{host=\"$client\"}[$__interval]))",
+          "legendFormat": "signal"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dBm",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 3000
+          },
+          "min": -90,
+          "max": -30
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "min"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 23,
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Wi-Fi retries and failures",
+      "description": "Transmit retry attempts and packets that failed after all retries, per second. Read retries against the load: a busy stream retries more.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "interval": "2s",
+      "targets": [
+        {
+          "refId": "retries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "sum(rate(node_wifi_station_transmit_retries_total{host=\"$client\"}[$__rate_interval]))",
+          "legendFormat": "retries"
+        },
+        {
+          "refId": "failed",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "sum(rate(node_wifi_station_transmit_failed_total{host=\"$client\"}[$__rate_interval]))",
+          "legendFormat": "failed"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 3000
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 24,
+      "gridPos": {
+        "x": 8,
+        "y": 32,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Wi-Fi link rate",
+      "description": "The rate the client and AP have negotiated, each way. A drop with steady signal points to interference.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "interval": "2s",
+      "targets": [
+        {
+          "refId": "rx",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "min(min_over_time(node_wifi_station_receive_bits_per_second{host=\"$client\"}[$__interval]))",
+          "legendFormat": "receive"
+        },
+        {
+          "refId": "tx",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "min(min_over_time(node_wifi_station_transmit_bits_per_second{host=\"$client\"}[$__interval]))",
+          "legendFormat": "transmit"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 3000
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "min",
+            "mean"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 25,
+      "gridPos": {
+        "x": 16,
+        "y": 32,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "type": "row",
+      "title": "Sessions and logs",
+      "collapsed": false,
+      "id": 30,
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "Access point and channel",
+      "description": "Each AP (BSSID) and channel frequency used in the time range. More than one row: it roamed or the AP changed channel.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "targets": [
+        {
+          "refId": "info",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "max by (ssid, bssid, mhz) (max_over_time((node_wifi_station_info{host=\"$client\"} * on (device) group_left (mhz) count_values by (device) (\"mhz\", node_wifi_interface_frequency_hertz{host=\"$client\"} / 1e6))[$__range:1m]))",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true
+            },
+            "indexByName": {
+              "ssid": 0,
+              "bssid": 1,
+              "mhz": 2
+            },
+            "renameByName": {
+              "ssid": "SSID",
+              "bssid": "BSSID",
+              "mhz": "Frequency (MHz)"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "-"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "id": 31,
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 8,
+        "h": 5
+      }
+    },
+    {
+      "type": "logs",
+      "title": "Session summaries",
+      "description": "Each session's start (requested bitrate) and Moonlight's end-of-session averages. Newest first.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${loki}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "expr": "{job=\"moonlight\", host=\"$client\", kind=\"session\"}",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none"
+      },
+      "id": 32,
+      "gridPos": {
+        "x": 0,
+        "y": 46,
+        "w": 8,
+        "h": 12
+      }
+    },
+    {
+      "type": "logs",
+      "title": "Trouble events",
+      "description": "Moonlight's live log of problems: unrecoverable frames (packets lost beyond error correction), frames dropped by the network, freezes waiting for a keyframe, keyframe requests. Newest first.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${loki}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "expr": "{job=\"moonlight\", host=\"$client\", kind=\"event\"}",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none"
+      },
+      "id": 33,
+      "gridPos": {
+        "x": 8,
+        "y": 41,
+        "w": 16,
+        "h": 17
+      }
+    }
+  ]
+}
