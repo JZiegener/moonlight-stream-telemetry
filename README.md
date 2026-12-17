@@ -9,6 +9,14 @@ So I made [a Moonlight patch](https://github.com/JZiegener/moonlight-qt/tree/vid
 
 Now I can go back to the moment it went bad, see where the frames were lost, change something, and check if it helped.
 
+## Parts
+
+- **Moonlight patch:** logs stream stats every second
+- **Alloy on the client:** sends those stats, ping and Wi-Fi
+- **Alloy on the server:** sends game frame times, GPU load and Sunshine's log
+- **Loki and Prometheus:** store it
+- **Grafana:** shows it on one timeline
+
 ## Setup
 
 Prerequisites:
