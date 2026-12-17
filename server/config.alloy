@@ -77,3 +77,28 @@ loki.write "default" {
 		url = sys.env("LOKI_PUSH_URL")
 	}
 }
+
+// ---- AMD GPU load ----
+// amdgpu-textfile.timer writes the metrics to a file every 15 s.
+
+prometheus.exporter.unix "gpu" {
+	set_collectors = ["textfile"]
+
+	textfile {
+		directory = "/var/lib/node_exporter/textfile_collector"
+	}
+}
+
+prometheus.scrape "gpu" {
+	targets         = prometheus.exporter.unix.gpu.targets
+	scrape_interval = "15s"
+	forward_to      = [prometheus.remote_write.default.receiver]
+}
+
+prometheus.remote_write "default" {
+	external_labels = {host = "server"}
+
+	endpoint {
+		url = sys.env("PROMETHEUS_WRITE_URL")
+	}
+}

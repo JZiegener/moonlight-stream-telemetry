@@ -2,6 +2,7 @@
 # Sets up the streaming server (Debian or Ubuntu, with Sunshine installed):
 #   - Sunshine's log in /var/log/sunshine, where Alloy can read it
 #   - MangoHud frame logs for every game, in /var/log/mangohud
+#   - GPU load, for AMD cards
 #   - Alloy, with server/config.alloy
 # Run it with sudo from the account that runs Sunshine and the games:
 #   sudo server/setup.sh
@@ -76,6 +77,19 @@ if has_flatpak "$STEAM"; then
 fi
 if has_flatpak "$LUTRIS"; then
     flatpak override --system --filesystem="$MANGOHUD_DIR" "$LUTRIS"
+fi
+
+# ---- GPU load (AMD) ----
+mkdir -p /var/lib/node_exporter/textfile_collector
+if grep -qsx 0x1002 /sys/class/drm/card*/device/vendor; then
+    echo "==> Installing the AMD GPU collector..."
+    install -m 0755 "${REPO_DIR}/server/amdgpu-textfile.sh" /usr/local/bin/amdgpu-textfile.sh
+    install -m 0644 "${REPO_DIR}/server/amdgpu-textfile.service" \
+        "${REPO_DIR}/server/amdgpu-textfile.timer" /etc/systemd/system/
+    systemctl daemon-reload
+    systemctl enable --now amdgpu-textfile.timer
+else
+    echo "    No AMD GPU found, so the dashboard's GPU load line will be empty."
 fi
 
 # ---- Alloy ----

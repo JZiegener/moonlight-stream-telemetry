@@ -1,0 +1,10 @@
+[Unit]
+Description=AMDGPU sysfs textfile collector for node_exporter
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/amdgpu-textfile.sh
+User=root
+StandardOutput=journal
+StandardError=journal
