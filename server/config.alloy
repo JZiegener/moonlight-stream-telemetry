@@ -1,0 +1,104 @@
+// Grafana Alloy configuration for the streaming server (Linux, Sunshine).
+// Addresses come from settings.env, through server/setup.sh.
+
+// ---- Sunshine log ----
+// Found through local.file_match, which re-checks every 10 s: at boot Alloy
+// starts before Sunshine creates the file, and a fixed path in
+// loki.source.file is skipped for good if it doesn't exist yet.
+
+local.file_match "sunshine" {
+	path_targets = [
+		{__path__ = "/var/log/sunshine/sunshine.log", job = "sunshine", host = "server"},
+	]
+}
+
+loki.source.file "sunshine" {
+	targets    = local.file_match.sunshine.targets
+	forward_to = [loki.write.default.receiver]
+}
+
+// ---- MangoHud frame logs ----
+// One CSV per game launch, <game>_YYYY-MM-DD_HH-MM-SS.csv, one row per frame:
+// fps,frametime,cpu_load,... Header lines are dropped, the game name becomes a
+// label, and each row is stored as
+//   fps=60.1 frametime_ms=16.6 cpu_load=23
+// for LogQL's logfmt parser. Only the first three columns are read, because
+// the later ones differ between MangoHud versions.
+
+local.file_match "mangohud" {
+	path_targets = [
+		{__path__ = "/var/log/mangohud/*.csv", __path_exclude__ = "/var/log/mangohud/*_summary.csv", job = "mangohud", host = "server"},
+	]
+}
+
+loki.source.file "mangohud" {
+	targets    = local.file_match.mangohud.targets
+	forward_to = [loki.process.mangohud.receiver]
+}
+
+loki.process "mangohud" {
+	stage.match {
+		selector            = "{job=\"mangohud\"} !~ \"^[0-9.]+,[0-9.]+,\""
+		action              = "drop"
+		drop_counter_reason = "mangohud_header"
+	}
+
+	stage.regex {
+		source     = "filename"
+		expression = "/(?P<game>[^/]+)_\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}\\.csv$"
+	}
+
+	stage.labels {
+		values = {game = ""}
+	}
+
+	stage.label_drop {
+		values = ["filename"]
+	}
+
+	stage.regex {
+		expression = "^(?P<fps>[^,]+),(?P<frametime>[^,]+),(?P<cpu_load>[^,]+),"
+	}
+
+	stage.template {
+		source   = "row"
+		template = "fps={{ .fps }} frametime_ms={{ .frametime }} cpu_load={{ .cpu_load }}"
+	}
+
+	stage.output {
+		source = "row"
+	}
+
+	forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+	endpoint {
+		url = sys.env("LOKI_PUSH_URL")
+	}
+}
+
+// ---- AMD GPU load ----
+// amdgpu-textfile.timer writes the metrics to a file every 15 s.
+
+prometheus.exporter.unix "gpu" {
+	set_collectors = ["textfile"]
+
+	textfile {
+		directory = "/var/lib/node_exporter/textfile_collector"
+	}
+}
+
+prometheus.scrape "gpu" {
+	targets         = prometheus.exporter.unix.gpu.targets
+	scrape_interval = "15s"
+	forward_to      = [prometheus.remote_write.default.receiver]
+}
+
+prometheus.remote_write "default" {
+	external_labels = {host = "server"}
+
+	endpoint {
+		url = sys.env("PROMETHEUS_WRITE_URL")
+	}
+}
