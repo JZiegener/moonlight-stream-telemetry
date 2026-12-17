@@ -1,0 +1,24 @@
+// Grafana Alloy configuration for the streaming server (Linux, Sunshine).
+// Addresses come from settings.env, through server/setup.sh.
+
+// ---- Sunshine log ----
+// Found through local.file_match, which re-checks every 10 s: at boot Alloy
+// starts before Sunshine creates the file, and a fixed path in
+// loki.source.file is skipped for good if it doesn't exist yet.
+
+local.file_match "sunshine" {
+	path_targets = [
+		{__path__ = "/var/log/sunshine/sunshine.log", job = "sunshine", host = "server"},
+	]
+}
+
+loki.source.file "sunshine" {
+	targets    = local.file_match.sunshine.targets
+	forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+	endpoint {
+		url = sys.env("LOKI_PUSH_URL")
+	}
+}
