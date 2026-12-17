@@ -17,6 +17,61 @@ loki.source.file "sunshine" {
 	forward_to = [loki.write.default.receiver]
 }
 
+// ---- MangoHud frame logs ----
+// One CSV per game launch, <game>_YYYY-MM-DD_HH-MM-SS.csv, one row per frame:
+// fps,frametime,cpu_load,... Header lines are dropped, the game name becomes a
+// label, and each row is stored as
+//   fps=60.1 frametime_ms=16.6 cpu_load=23
+// for LogQL's logfmt parser. Only the first three columns are read, because
+// the later ones differ between MangoHud versions.
+
+local.file_match "mangohud" {
+	path_targets = [
+		{__path__ = "/var/log/mangohud/*.csv", __path_exclude__ = "/var/log/mangohud/*_summary.csv", job = "mangohud", host = "server"},
+	]
+}
+
+loki.source.file "mangohud" {
+	targets    = local.file_match.mangohud.targets
+	forward_to = [loki.process.mangohud.receiver]
+}
+
+loki.process "mangohud" {
+	stage.match {
+		selector            = "{job=\"mangohud\"} !~ \"^[0-9.]+,[0-9.]+,\""
+		action              = "drop"
+		drop_counter_reason = "mangohud_header"
+	}
+
+	stage.regex {
+		source     = "filename"
+		expression = "/(?P<game>[^/]+)_\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}\\.csv$"
+	}
+
+	stage.labels {
+		values = {game = ""}
+	}
+
+	stage.label_drop {
+		values = ["filename"]
+	}
+
+	stage.regex {
+		expression = "^(?P<fps>[^,]+),(?P<frametime>[^,]+),(?P<cpu_load>[^,]+),"
+	}
+
+	stage.template {
+		source   = "row"
+		template = "fps={{ .fps }} frametime_ms={{ .frametime }} cpu_load={{ .cpu_load }}"
+	}
+
+	stage.output {
+		source = "row"
+	}
+
+	forward_to = [loki.write.default.receiver]
+}
+
 loki.write "default" {
 	endpoint {
 		url = sys.env("LOKI_PUSH_URL")

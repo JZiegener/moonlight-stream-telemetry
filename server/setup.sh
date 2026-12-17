@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Sets up the streaming server (Debian or Ubuntu, with Sunshine installed):
 #   - Sunshine's log in /var/log/sunshine, where Alloy can read it
+#   - MangoHud frame logs for every game, in /var/log/mangohud
 #   - Alloy, with server/config.alloy
-# Run it with sudo from the account that runs Sunshine:
+# Run it with sudo from the account that runs Sunshine and the games:
 #   sudo server/setup.sh
-# Safe to run again. Restart Sunshine afterwards.
+# Safe to run again. Log out and back in afterwards.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -35,9 +36,51 @@ elif ! grep -qxF "$LOG_PATH_LINE" "$SUNSHINE_CONF"; then
     printf '\n%s\n' "$LOG_PATH_LINE" >> "$SUNSHINE_CONF"
 fi
 
+# ---- MangoHud frame logs ----
+# About 30 MB per hour of play, deleted after 7 days.
+MANGOHUD_DIR="/var/log/mangohud"
+# Log every frame (log_interval=0), starting 1 s after the game starts. The
+# overlay is empty and transparent rather than hidden: with no_display,
+# MangoHud 0.8 never starts logging.
+MANGOHUD_CONFIG="legacy_layout=0,alpha=0,background_alpha=0,log_interval=0,autostart_log=1,output_folder=${MANGOHUD_DIR}"
+STEAM="com.valvesoftware.Steam"
+LUTRIS="net.lutris.Lutris"
+
+echo "==> Turning on MangoHud frame logs in ${MANGOHUD_DIR}..."
+echo "d ${MANGOHUD_DIR} 0755 ${GAME_USER} ${USER_GROUP} 7d" > /etc/tmpfiles.d/mangohud-log.conf
+systemd-tmpfiles --create /etc/tmpfiles.d/mangohud-log.conf
+apt-get update -qq
+apt-get install -y -qq mangohud python3-vdf
+
+# Every Vulkan game started from the desktop.
+for line in "MANGOHUD=1" "MANGOHUD_CONFIG=${MANGOHUD_CONFIG}"; do
+    sed -i "/^${line%%=*}=/d" /etc/environment
+    echo "$line" >> /etc/environment
+done
+
+has_flatpak() {
+    command -v flatpak >/dev/null && flatpak info --system "$1" >/dev/null 2>&1
+}
+
+# Steam and Lutris Flatpaks also need MangoHud inside the sandbox, and access
+# to the log folder. The extension has to match Steam's runtime branch: run this
+# script again after a Steam update moves it to a new one.
+if has_flatpak "$STEAM"; then
+    branch="$(flatpak info --system "$STEAM" | awk -F/ '/Runtime:/ {print $NF}')"
+    flatpak install --system -y flathub "org.freedesktop.Platform.VulkanLayer.MangoHud//${branch}"
+    flatpak override --system --filesystem="$MANGOHUD_DIR" \
+        --env=MANGOHUD=1 --env="MANGOHUD_CONFIG=${MANGOHUD_CONFIG}" "$STEAM"
+    install -m 0755 "${REPO_DIR}/server/steam-mangohud-launch-options.py" \
+        /usr/local/bin/steam-mangohud-launch-options
+    echo "    For OpenGL games, run steam-mangohud-launch-options while Steam is closed."
+fi
+if has_flatpak "$LUTRIS"; then
+    flatpak override --system --filesystem="$MANGOHUD_DIR" "$LUTRIS"
+fi
+
 # ---- Alloy ----
 install_alloy "${REPO_DIR}/server/config.alloy"
 start_alloy
 sleep 5
 echo "    Alloy: $(systemctl is-active alloy || true)"
-echo "==> Done. Restart Sunshine."
+echo "==> Done. Log out and back in, so Sunshine and your games pick this up."
